@@ -1,0 +1,6 @@
+{
+  "name": "Air India Analytics",
+  "description": "Executive airline performance and business intelligence dashboard with a complete downloadable Python, Streamlit, Pandas, NumPy, and Plotly project.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
