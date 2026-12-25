@@ -7,7 +7,6 @@
   --ai-offwhite: #F7F3F2;
   --ai-ink: #64152B;
   --ai-muted: #78716C;
-  --ai-border: rgba(100, 21, 43, 0.10);
   --ai-rose: #C44D56;
   --ai-crimson-soft: #E47A7E;
   --ai-grey-light: #E7E2E0;
@@ -16,7 +15,7 @@
 @layer base {
   html,
   body {
-    background-color: var(--ai-white);
+    background-color: #F7F3F2;
     color: var(--ai-ink);
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -31,8 +30,7 @@
 
   button:focus-visible,
   select:focus-visible,
-  input:focus-visible,
-  a:focus-visible {
+  input:focus-visible {
     outline: 2px solid var(--ai-red);
     outline-offset: 2px;
   }
@@ -47,79 +45,173 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ai-canvas {
-  background:
-    radial-gradient(circle at 12% 3%, rgba(215, 25, 32, 0.055), transparent 36%),
-    radial-gradient(circle at 88% 10%, rgba(163, 13, 45, 0.045), transparent 34%),
-    linear-gradient(180deg, #FFFFFF 0%, #F7F3F2 56%, #FFFFFF 100%);
+/* Soft luminous glassmorphism canvas with subtle crimson & burgundy depth orbs */
+.glass-canvas {
+  position: relative;
+  background: linear-gradient(145deg, #FFFFFF 0%, #F7F3F2 48%, #FFFFFF 100%);
+  overflow-x: clip;
 }
 
-.glass-card {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.92);
+.ambient-orb {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(88px);
+  z-index: 0;
+  will-change: transform;
+}
+
+.orb-primary {
+  width: 440px;
+  height: 440px;
+  top: -120px;
+  right: -80px;
+  background: radial-gradient(circle, rgba(215, 25, 32, 0.20) 0%, rgba(215, 25, 32, 0) 70%);
+  animation: orbFloatA 18s ease-in-out infinite alternate;
+}
+
+.orb-secondary {
+  width: 480px;
+  height: 480px;
+  bottom: -140px;
+  left: -100px;
+  background: radial-gradient(circle, rgba(163, 13, 45, 0.16) 0%, rgba(163, 13, 45, 0) 70%);
+  animation: orbFloatB 22s ease-in-out infinite alternate;
+}
+
+.orb-center {
+  width: 340px;
+  height: 340px;
+  top: 34%;
+  left: 46%;
+  background: radial-gradient(circle, rgba(228, 122, 126, 0.18) 0%, rgba(255, 255, 255, 0) 72%);
+  animation: orbFloatA 26s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes orbFloatA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-28px, 22px, 0) scale(1.06); }
+}
+
+@keyframes orbFloatB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(32px, -24px, 0) scale(1.05); }
+}
+
+/* Signature frosted glass card surface */
+.glass-surface {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.46) 100%
+  );
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
-    0 12px 28px -18px rgba(100, 21, 43, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-.glass-card-hover {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.glass-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 16px 34px -18px rgba(163, 13, 45, 0.26),
+    0 18px 42px -22px rgba(100, 21, 43, 0.20),
+    0 2px 6px rgba(100, 21, 43, 0.04),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-.glass-sidebar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(247, 243, 242, 0.94) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-right: 1px solid rgba(100, 21, 43, 0.09);
+.glass-hover {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 220ms ease;
 }
 
-.btn-brand {
-  background: linear-gradient(135deg, #D71920 0%, #A30D2D 100%);
-  color: #FFFFFF;
-  box-shadow: 0 10px 22px -12px rgba(163, 13, 45, 0.6);
-  transition: opacity 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+.glass-hover:hover {
+  transform: translateY(-3px);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+  box-shadow:
+    0 24px 48px -22px rgba(163, 13, 45, 0.26),
+    0 4px 10px rgba(100, 21, 43, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
-.btn-brand:hover {
-  opacity: 0.94;
-  transform: translateY(-1px);
+/* Smooth decorative airplane flight across the upper sky */
+.ai-plane-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  animation: planeGlide 22s linear infinite;
+  will-change: transform, opacity;
 }
 
-.accent-rule {
+.ai-plane-contrail {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  width: 96px;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(215, 25, 32, 0) 0%, rgba(163, 13, 45, 0.35) 100%);
+}
+
+@keyframes planeGlide {
+  0% {
+    transform: translate3d(-110px, 78px, 0) rotate(-12deg) scale(0.88);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.7;
+  }
+  32% {
+    transform: translate3d(34vw, 30px, 0) rotate(-3deg) scale(0.95);
+    opacity: 0.75;
+  }
+  62% {
+    transform: translate3d(66vw, 52px, 0) rotate(4deg) scale(0.94);
+    opacity: 0.7;
+  }
+  88% {
+    transform: translate3d(96vw, 24px, 0) rotate(-6deg) scale(0.9);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(calc(100vw + 80px), 16px, 0) rotate(-6deg) scale(0.88);
+    opacity: 0;
+  }
+}
+
+.accent-line {
   background: linear-gradient(90deg, #D71920 0%, #A30D2D 100%);
 }
 
-/* Warm neutral scrollbar — zero blue */
+/* Warm neutral scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   background: #F7F3F2;
 }
-
 ::-webkit-scrollbar-thumb {
   background: #D6CECC;
   border-radius: 999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #A30D2D;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .glass-card-hover,
-  .btn-brand {
+  .orb-primary,
+  .orb-secondary,
+  .orb-center,
+  .ai-plane-flight {
+    animation: none;
+  }
+  .ai-plane-flight {
+    opacity: 0.45;
+    transform: translate3d(62vw, 72px, 0) rotate(-6deg);
+  }
+  .glass-hover {
     transition: none;
   }
 }

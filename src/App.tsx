@@ -1,45 +1,44 @@
 import { useMemo, useState } from 'react';
-import { Code2, Download, Menu, RotateCcw } from 'lucide-react';
+import { Calendar, Plane, User } from 'lucide-react';
 import {
-  buildAircraftPerformance,
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  ALL_YEARS,
   buildCabinDistribution,
-  buildDelaySeries,
-  buildHubSummary,
   buildMonthlyRevenueSeries,
   buildPassengerTrafficSeries,
-  buildSatisfactionMatrix,
-  buildSatisfactionSeries,
-  buildTopRoutesSeries,
   computeKpis,
   createDefaultFilters,
   filterDatasets,
-  flightsToCsv,
+  formatInrCrores,
   generateAirlineDataset,
-  FilterState,
 } from './data/airlineData';
-import { HeroBanner } from './components/HeroBanner';
-import { KpiStrip } from './components/KpiStrip';
-import { NavPage, Sidebar } from './components/Sidebar';
-import {
-  AircraftPerformanceChart,
-  CabinDistributionChart,
-  CustomerSatisfactionChart,
-  DelayAnalysisChart,
-  MonthlyRevenueChart,
-  PassengerTrafficChart,
-  TopRoutesChart,
-} from './components/Charts';
-import { PythonProjectView } from './components/PythonProjectView';
+import { generateKeyInsights } from './data/insights';
+import { FlyingPlane } from './components/FlyingPlane';
+import { GlassDonutChart } from './components/GlassDonutChart';
 
-const FLEET_WING_IMAGE = '/src/assets/images/air_india_fleet_wing_1798225045419.jpg';
+type TrendMetric = 'Revenue' | 'Passengers';
 
 export default function App() {
   const dataset = useMemo(() => generateAirlineDataset(42), []);
-  const [activePage, setActivePage] = useState<NavPage>('Executive Overview');
-  const [filters, setFilters] = useState<FilterState>(() => createDefaultFilters());
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedYear, setSelectedYear] = useState<'All' | number>('All');
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>('Revenue');
+  const [profileOpen, setProfileOpen] = useState(false);
 
-  const { filteredFlights, filteredDelays, filteredSatisfaction } = useMemo(
+  const filters = useMemo(() => {
+    const base = createDefaultFilters();
+    base.years = selectedYear === 'All' ? [...ALL_YEARS] : [selectedYear];
+    return base;
+  }, [selectedYear]);
+
+  const { filteredFlights } = useMemo(
     () => filterDatasets(dataset.flights, dataset.delays, dataset.satisfaction, filters),
     [dataset, filters]
   );
@@ -47,335 +46,286 @@ export default function App() {
   const kpis = useMemo(() => computeKpis(filteredFlights), [filteredFlights]);
   const monthlyRevenue = useMemo(() => buildMonthlyRevenueSeries(filteredFlights), [filteredFlights]);
   const passengerTraffic = useMemo(() => buildPassengerTrafficSeries(filteredFlights), [filteredFlights]);
-  const topRoutes = useMemo(
-    () => buildTopRoutesSeries(filteredFlights, activePage === 'Routes & Fleet' ? 10 : 8),
-    [filteredFlights, activePage]
-  );
   const cabinDist = useMemo(() => buildCabinDistribution(filteredFlights), [filteredFlights]);
-  const delaySeries = useMemo(() => buildDelaySeries(filteredDelays), [filteredDelays]);
-  const aircraftPerf = useMemo(() => buildAircraftPerformance(filteredFlights), [filteredFlights]);
-  const hubSummary = useMemo(() => buildHubSummary(filteredFlights), [filteredFlights]);
-  const satSeries = useMemo(() => buildSatisfactionSeries(filteredSatisfaction), [filteredSatisfaction]);
-  const satMatrix = useMemo(() => buildSatisfactionMatrix(filteredSatisfaction), [filteredSatisfaction]);
+  const insights = useMemo(() => generateKeyInsights(filteredFlights), [filteredFlights]);
 
-  const handleResetFilters = () => setFilters(createDefaultFilters());
+  const combinedTrend = useMemo(() => {
+    return monthlyRevenue.data.map((row, idx) => {
+      const totalRev = monthlyRevenue.years.reduce((sum, yr) => sum + Number(row[String(yr)] ?? 0), 0);
+      const paxRow = passengerTraffic[idx];
+      const totalPaxK = paxRow ? paxRow.Domestic + paxRow.International : 0;
+      return {
+        month: String(row.month),
+        revenueCr: Number(totalRev.toFixed(1)),
+        passengersK: Number(totalPaxK.toFixed(1)),
+      };
+    });
+  }, [monthlyRevenue, passengerTraffic]);
 
-  const handleExportCsv = () => {
-    const csv = flightsToCsv(filteredFlights);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'air_india_filtered_analytics.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
+  const formattedDate = useMemo(() => {
+    return new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date('2026-12-25T12:00:00'));
+  }, []);
 
-  const yearsLabel =
-    filters.years.length === 0 ? '2024 – 2026' : [...filters.years].sort().join(' · ');
-
-  const isEmpty = activePage !== 'Python Project' && filteredFlights.length === 0;
+  const kpiCards = [
+    {
+      label: 'Total Revenue',
+      value: formatInrCrores(kpis.totalRevenueCr),
+      note: `Avg ticket ₹${Math.round(kpis.avgTicketPrice).toLocaleString('en-IN')}`,
+    },
+    {
+      label: 'Total Passengers',
+      value: `${(kpis.totalPassengers / 1e6).toFixed(2)}M`,
+      note: `${kpis.totalFlights.toLocaleString('en-IN')} flights operated`,
+    },
+    {
+      label: 'On-Time Performance',
+      value: `${kpis.otpPct.toFixed(1)}%`,
+      note: `Load factor ${kpis.loadFactorPct.toFixed(1)}%`,
+    },
+    {
+      label: 'Customer Satisfaction',
+      value: `${kpis.csatScore.toFixed(2)} / 5`,
+      note: 'Weighted guest rating',
+    },
+  ];
 
   return (
-    <div className="ai-canvas min-h-screen flex text-[#64152B]">
-      <Sidebar
-        activePage={activePage}
-        onSelectPage={setActivePage}
-        filters={filters}
-        onChangeFilters={setFilters}
-        onResetFilters={handleResetFilters}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+    <div className="glass-canvas min-h-screen flex flex-col text-[#64152B]">
+      {/* Drifting ambient light orbs refracting softly through glass cards */}
+      <div aria-hidden="true" className="ambient-orb orb-primary" />
+      <div aria-hidden="true" className="ambient-orb orb-secondary" />
+      <div aria-hidden="true" className="ambient-orb orb-center" />
 
-      <main className="flex-1 min-w-0 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <div className="max-w-[1380px] mx-auto space-y-5">
-          {/* Mobile top header bar */}
-          <div className="flex lg:hidden items-center justify-between gap-4 pb-1">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation and filters"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl glass-card text-[13px] font-semibold text-[#64152B] cursor-pointer whitespace-nowrap"
-            >
-              <Menu className="w-4 h-4" />
-              Menu &amp; Filters
-            </button>
-            <span className="font-display text-xl font-bold tracking-[0.12em] text-[#D71920] whitespace-nowrap">
-              AIR INDIA
+      {/* Subtle decorative flying airplane gliding across the upper sky */}
+      <FlyingPlane />
+
+      <div className="relative flex-1 flex flex-col w-full max-w-[1360px] mx-auto px-5 sm:px-8 py-5 md:py-6 gap-5">
+        {/* 1. Top Bar: Title, Date & Profile Icon */}
+        <header className="relative z-40 glass-surface rounded-2xl px-5 sm:px-6 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#D71920] to-[#A30D2D] text-white shadow-[0_8px_18px_-8px_rgba(163,13,45,0.6)] shrink-0">
+              <Plane className="w-4 h-4" />
             </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-[0.12em] text-[#D71920] leading-none truncate">
+                AIR INDIA
+              </h1>
+              <p className="text-[11.5px] font-medium text-[#78716C] mt-0.5 truncate">
+                Executive Aviation Overview
+              </p>
+            </div>
           </div>
 
-          <HeroBanner
-            pageTitle={activePage}
-            routeTypeLabel={filters.routeType}
-            yearsLabel={yearsLabel}
-            recordCount={filteredFlights.length}
-          />
+          <div className="flex items-center gap-4 shrink-0 relative">
+            <div className="hidden sm:flex items-center gap-2 text-[12.5px] font-medium text-[#64152B]">
+              <Calendar className="w-3.5 h-3.5 text-[#A30D2D]" />
+              <span className="font-num">{formattedDate}</span>
+            </div>
 
-          {/* Compact executive toolbar below hero */}
-          {activePage !== 'Python Project' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="text-[12px] text-[#78716C]">
-                Simulated operational dataset · Interactive preview mirroring{' '}
-                <button
-                  type="button"
-                  onClick={() => setActivePage('Python Project')}
-                  className="font-num font-semibold text-[#A30D2D] hover:text-[#D71920] underline underline-offset-2 cursor-pointer"
-                >
-                  python_streamlit_dashboard/app.py
-                </button>
+            <button
+              type="button"
+              onClick={() => setProfileOpen((v) => !v)}
+              aria-label="Open executive profile"
+              aria-expanded={profileOpen}
+              className="w-9 h-9 rounded-full bg-white/80 border border-[#64152B]/15 flex items-center justify-center text-[#64152B] hover:border-[#D71920]/40 hover:bg-white transition-all cursor-pointer shadow-sm"
+            >
+              <User className="w-4 h-4" />
+            </button>
+
+            {profileOpen && (
+              <div
+                role="dialog"
+                aria-label="Executive profile details"
+                className="absolute right-0 top-12 w-56 bg-white/95 backdrop-blur-xl border border-[#64152B]/15 rounded-2xl p-4 z-50 shadow-[0_18px_40px_-14px_rgba(100,21,43,0.28)]"
+              >
+                <p className="text-[13px] font-bold text-[#64152B]">Anshika Trikha</p>
+                <p className="text-[11.5px] text-[#78716C] mt-0.5">Aviation Analytics Lead</p>
+                <div className="mt-3 pt-2.5 border-t border-[#64152B]/10 text-[11px] text-[#78716C]">
+                  Simulated sample dataset · {selectedYear === 'All' ? '2024–2026' : selectedYear}
+                </div>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* 2. Four Frosted Glass KPI Cards */}
+        <section
+          aria-label="Key Performance Indicators"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+        >
+          {kpiCards.map((card) => (
+            <article
+              key={card.label}
+              className="glass-surface glass-hover rounded-[22px] p-5 sm:p-6 flex flex-col justify-between min-h-[128px]"
+            >
+              <p className="text-[12.5px] font-semibold text-[#78716C]">{card.label}</p>
+              <p className="font-num text-[28px] font-semibold text-[#64152B] leading-tight tracking-tight mt-2">
+                {card.value}
               </p>
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setActivePage('Python Project')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] font-semibold text-[#64152B] bg-white/80 hover:bg-white border border-[#64152B]/15 transition-colors cursor-pointer whitespace-nowrap"
+              <div className="mt-3 flex items-center gap-2.5">
+                <span aria-hidden="true" className="accent-line h-[3px] w-7 rounded-full shrink-0" />
+                <p className="text-[11.5px] text-[#78716C] truncate">{card.note}</p>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        {/* 3 & 4. Main Trend Chart + Interactive Circular Donut Chart */}
+        <section className="grid grid-cols-1 lg:grid-cols-[1.58fr_1fr] gap-5 flex-1">
+          {/* Main Trend Chart */}
+          <article className="glass-surface rounded-[26px] p-6 flex flex-col min-h-[340px]">
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+              <div>
+                <h2 className="text-[16px] font-bold text-[#64152B]">
+                  {trendMetric === 'Revenue' ? 'Monthly Revenue Trend' : 'Monthly Passenger Trend'}
+                </h2>
+                <p className="text-[12px] text-[#78716C] mt-0.5">
+                  {trendMetric === 'Revenue'
+                    ? 'Gross passenger revenue in ₹ Crores'
+                    : 'Scheduled passenger volume in thousands'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Trend metric"
+                  className="inline-flex p-1 rounded-xl bg-white/60 border border-[#64152B]/10"
                 >
-                  <Code2 className="w-3.5 h-3.5" />
-                  Python Code &amp; ZIP
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  disabled={filteredFlights.length === 0}
-                  className="btn-brand inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  {(['Revenue', 'Passengers'] as TrendMetric[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setTrendMetric(m)}
+                      aria-pressed={trendMetric === m}
+                      className={`px-3 py-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                        trendMetric === m
+                          ? 'bg-[#D71920] text-white shadow-sm'
+                          : 'text-[#64152B] hover:bg-white/70'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filter year"
+                  className="inline-flex p-1 rounded-xl bg-white/60 border border-[#64152B]/10"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Export CSV
-                </button>
+                  {(['All', 2025, 2026] as const).map((yr) => (
+                    <button
+                      key={String(yr)}
+                      type="button"
+                      onClick={() => setSelectedYear(yr)}
+                      aria-pressed={selectedYear === yr}
+                      className={`font-num px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                        selectedYear === yr
+                          ? 'bg-[#A30D2D] text-white shadow-sm'
+                          : 'text-[#64152B] hover:bg-white/70'
+                      }`}
+                    >
+                      {yr === 'All' ? 'All' : yr}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          )}
 
-          {activePage === 'Python Project' ? (
-            <PythonProjectView />
-          ) : isEmpty ? (
-            <section className="glass-card rounded-2xl p-10 text-center space-y-4">
-              <h2 className="text-lg font-bold text-[#64152B]">No Matching Flight Records</h2>
-              <p className="text-[13px] text-[#78716C] max-w-md mx-auto">
-                Your current filter combination (for example, Domestic routes with an international region) returned zero flights. Reset your filters to restore the full dataset.
+            <div className="flex-1 min-h-[250px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={combinedTrend} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="glassRedArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#D71920" stopOpacity={0.26} />
+                      <stop offset="95%" stopColor="#A30D2D" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="rgba(100,21,43,0.08)" strokeDasharray="4 4" vertical={false} />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fill: '#78716C', fontSize: 11.5 }}
+                    axisLine={{ stroke: 'rgba(100,21,43,0.10)' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: '#78716C', fontSize: 11.5 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => (trendMetric === 'Revenue' ? `₹${v}` : `${v}k`)}
+                  />
+                  <Tooltip
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null;
+                      const val = Number(payload[0].value);
+                      return (
+                        <div className="rounded-xl bg-white/95 backdrop-blur-md border border-[#A30D2D]/20 shadow-lg px-3.5 py-2.5 text-[12px]">
+                          <p className="font-bold text-[#64152B]">{label}</p>
+                          <p className="font-num text-[#D71920] font-semibold mt-0.5">
+                            {trendMetric === 'Revenue'
+                              ? `₹${val.toLocaleString('en-IN')} Cr`
+                              : `${val.toLocaleString('en-IN')}k passengers`}
+                          </p>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey={trendMetric === 'Revenue' ? 'revenueCr' : 'passengersK'}
+                    stroke="#D71920"
+                    strokeWidth={2.8}
+                    fill="url(#glassRedArea)"
+                    activeDot={{ r: 6, fill: '#D71920', stroke: '#FFFFFF', strokeWidth: 2.5 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </article>
+
+          {/* Interactive Circular Donut Chart */}
+          <article className="glass-surface rounded-[26px] p-6 flex flex-col min-h-[340px]">
+            <div className="mb-3">
+              <h2 className="text-[16px] font-bold text-[#64152B]">Cabin Distribution</h2>
+              <p className="text-[12px] text-[#78716C] mt-0.5">
+                Interactive share across passenger classes
               </p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="btn-brand inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Reset All Filters
-              </button>
-            </section>
-          ) : (
-            <>
-              <KpiStrip kpis={kpis} />
+            </div>
+            <div className="flex-1">
+              <GlassDonutChart data={cabinDist} />
+            </div>
+          </article>
+        </section>
 
-              {activePage === 'Executive Overview' && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-5">
-                    <MonthlyRevenueChart years={monthlyRevenue.years} data={monthlyRevenue.data} />
-                    <CabinDistributionChart data={cabinDist} />
-                  </div>
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                    <PassengerTrafficChart data={passengerTraffic} />
-                    <TopRoutesChart data={topRoutes} />
-                  </div>
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                    <DelayAnalysisChart data={delaySeries} />
-                    <CustomerSatisfactionChart data={satSeries} />
-                  </div>
-                  <AircraftPerformanceChart data={aircraftPerf} />
-                </div>
-              )}
+        {/* 6. Compact Automatically Generated Insights Section */}
+        <section
+          aria-label="Key insights"
+          className="glass-surface rounded-[24px] px-6 py-5 grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#64152B]/10"
+        >
+          {insights.map((item) => (
+            <div key={item.index} className="pt-4 first:pt-0 md:pt-0 md:pl-6 md:first:pl-0">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-num text-[11px] font-semibold text-[#D71920]">
+                  {item.index}
+                </span>
+                <h3 className="text-[13.5px] font-bold text-[#64152B]">{item.title}</h3>
+              </div>
+              <p className="text-[12px] text-[#78716C] leading-relaxed mt-1.5">
+                {item.detail}
+              </p>
+            </div>
+          ))}
+        </section>
 
-              {activePage === 'Revenue & Traffic' && (
-                <div className="space-y-5">
-                  <MonthlyRevenueChart years={monthlyRevenue.years} data={monthlyRevenue.data} />
-                  <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-5">
-                    <PassengerTrafficChart data={passengerTraffic} />
-                    <article className="glass-card rounded-2xl p-5 md:p-6 overflow-x-auto">
-                      <h2 className="text-[15px] font-bold text-[#64152B]">Revenue by Cabin Class</h2>
-                      <p className="text-[12px] text-[#78716C] mt-0.5 mb-4">Commercial contribution per cabin tier</p>
-                      <table className="w-full text-[13px] border-collapse">
-                        <thead>
-                          <tr className="border-b border-[#64152B]/12 text-[11px] font-semibold text-[#78716C]">
-                            <th className="text-left py-2.5 pr-3">Cabin</th>
-                            <th className="text-right py-2.5 px-2">Passengers</th>
-                            <th className="text-right py-2.5 px-2">Revenue</th>
-                            <th className="text-right py-2.5 pl-2">Avg Fare</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#64152B]/8">
-                          {cabinDist.map((row) => (
-                            <tr key={row.cabin} className="hover:bg-[#F7F3F2]/70 transition-colors">
-                              <td className="py-2.5 pr-3 font-medium text-[#64152B]">{row.cabin}</td>
-                              <td className="py-2.5 px-2 text-right font-num text-[#78716C]">
-                                {row.passengers.toLocaleString('en-IN')}
-                              </td>
-                              <td className="py-2.5 px-2 text-right font-num font-semibold text-[#64152B]">
-                                ₹{row.revenueCr.toLocaleString('en-IN')} Cr
-                              </td>
-                              <td className="py-2.5 pl-2 text-right font-num text-[#78716C]">
-                                ₹{row.avgFare.toLocaleString('en-IN')}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </article>
-                  </div>
-                </div>
-              )}
-
-              {activePage === 'Routes & Fleet' && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                    <TopRoutesChart data={topRoutes} />
-                    <AircraftPerformanceChart data={aircraftPerf} />
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-[0.85fr_1.4fr] gap-5 items-stretch">
-                    <div className="relative overflow-hidden rounded-2xl min-h-[240px] border border-white/70 shadow-[0_16px_32px_-20px_rgba(100,21,43,0.3)] bg-[#A30D2D]">
-                      <img
-                        src={FLEET_WING_IMAGE}
-                        alt="Air India widebody wingtip over warm sunrise clouds"
-                        referrerPolicy="no-referrer"
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#64152B]/80 via-[#64152B]/15 to-transparent"
-                      />
-                      <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
-                        <p className="font-display text-2xl font-semibold tracking-[0.04em]">Modern Fleet Network</p>
-                        <p className="text-[12px] text-white/85 mt-1">
-                          A350-900 · B787-9 · B787-8 · B777-300ER · A321neo · A320neo
-                        </p>
-                      </div>
-                    </div>
-
-                    <article className="glass-card rounded-2xl p-5 md:p-6 overflow-x-auto">
-                      <h2 className="text-[15px] font-bold text-[#64152B]">Fleet Summary Table</h2>
-                      <p className="text-[12px] text-[#78716C] mt-0.5 mb-4">Operational efficiency by aircraft family</p>
-                      <table className="w-full text-[13px] border-collapse">
-                        <thead>
-                          <tr className="border-b border-[#64152B]/12 text-[11px] font-semibold text-[#78716C]">
-                            <th className="text-left py-2.5 pr-3">Aircraft</th>
-                            <th className="text-right py-2.5 px-2">Flights</th>
-                            <th className="text-right py-2.5 px-2">Load Factor</th>
-                            <th className="text-right py-2.5 px-2">OTP</th>
-                            <th className="text-right py-2.5 pl-2">Fuel Index</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#64152B]/8">
-                          {aircraftPerf.map((row) => (
-                            <tr key={row.aircraft} className="hover:bg-[#F7F3F2]/70 transition-colors">
-                              <td className="py-2.5 pr-3 font-num font-semibold text-[#64152B]">{row.aircraft}</td>
-                              <td className="py-2.5 px-2 text-right font-num text-[#78716C]">
-                                {row.flights.toLocaleString('en-IN')}
-                              </td>
-                              <td className="py-2.5 px-2 text-right font-num text-[#64152B]">{row.loadFactorPct}%</td>
-                              <td className="py-2.5 px-2 text-right font-num text-[#A30D2D] font-semibold">{row.otpPct}%</td>
-                              <td className="py-2.5 pl-2 text-right font-num text-[#78716C]">{row.fuelIndex}/100</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </article>
-                  </div>
-                </div>
-              )}
-
-              {activePage === 'Delays & OTP' && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                    <DelayAnalysisChart data={delaySeries} />
-                    <AircraftPerformanceChart data={aircraftPerf} />
-                  </div>
-                  <article className="glass-card rounded-2xl p-5 md:p-6 overflow-x-auto">
-                    <h2 className="text-[15px] font-bold text-[#64152B]">Hub On-Time Performance Breakdown</h2>
-                    <p className="text-[12px] text-[#78716C] mt-0.5 mb-4">
-                      Delayed flight counts and average delay minutes by origin hub
-                    </p>
-                    <table className="w-full text-[13px] border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#64152B]/12 text-[11px] font-semibold text-[#78716C]">
-                          <th className="text-left py-2.5 pr-3">Origin Hub</th>
-                          <th className="text-right py-2.5 px-2">Total Flights</th>
-                          <th className="text-right py-2.5 px-2">Delayed</th>
-                          <th className="text-right py-2.5 px-2">OTP</th>
-                          <th className="text-right py-2.5 pl-2">Avg Delay</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#64152B]/8">
-                        {hubSummary.map((row) => (
-                          <tr key={row.hub} className="hover:bg-[#F7F3F2]/70 transition-colors">
-                            <td className="py-2.5 pr-3 font-num font-semibold text-[#64152B]">{row.hub}</td>
-                            <td className="py-2.5 px-2 text-right font-num text-[#78716C]">
-                              {row.flights.toLocaleString('en-IN')}
-                            </td>
-                            <td className="py-2.5 px-2 text-right font-num text-[#A30D2D]">
-                              {row.delayed.toLocaleString('en-IN')}
-                            </td>
-                            <td className="py-2.5 px-2 text-right font-num font-semibold text-[#64152B]">{row.otpPct}%</td>
-                            <td className="py-2.5 pl-2 text-right font-num text-[#78716C]">{row.avgDelayMin} min</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </article>
-                </div>
-              )}
-
-              {activePage === 'Customer Experience' && (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.15fr] gap-5">
-                    <CabinDistributionChart data={cabinDist} />
-                    <CustomerSatisfactionChart data={satSeries} />
-                  </div>
-                  <article className="glass-card rounded-2xl p-5 md:p-6 overflow-x-auto">
-                    <h2 className="text-[15px] font-bold text-[#64152B]">Satisfaction Scorecard by Cabin</h2>
-                    <p className="text-[12px] text-[#78716C] mt-0.5 mb-4">
-                      Average ratings out of 5.0 across guest experience pillars
-                    </p>
-                    <table className="w-full text-[13px] border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#64152B]/12 text-[11px] font-semibold text-[#78716C]">
-                          <th className="text-left py-2.5 pr-3">Cabin Class</th>
-                          {satMatrix.categories.map((cat) => (
-                            <th key={cat} className="text-right py-2.5 px-2 whitespace-nowrap">
-                              {cat}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#64152B]/8">
-                        {satMatrix.rows.map((row) => (
-                          <tr key={row.cabin} className="hover:bg-[#F7F3F2]/70 transition-colors">
-                            <td className="py-2.5 pr-3 font-semibold text-[#64152B] whitespace-nowrap">{row.cabin}</td>
-                            {satMatrix.categories.map((cat) => (
-                              <td
-                                key={cat}
-                                className="py-2.5 px-2 text-right font-num text-[#64152B]"
-                              >
-                                {row.scores[cat]?.toFixed(2)}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </article>
-                </div>
-              )}
-            </>
-          )}
-
-          <footer className="pt-4 pb-2 border-t border-[#64152B]/10 text-center text-[12px] text-[#78716C]">
-            Clearly labelled simulated operational data · Air India red-and-white executive analytics · Python Streamlit bundle included
-          </footer>
-        </div>
-      </main>
+        <footer className="text-center text-[11px] text-[#78716C] pb-1">
+          Simulated sample aviation data · Air India executive glassmorphism view
+        </footer>
+      </div>
     </div>
   );
 }
