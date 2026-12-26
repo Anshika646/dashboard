@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "air-india-flight-analytics",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,11 +14,13 @@
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "chart.js": "^4.6.4",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "jszip": "^3.10.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
+    "react-chartjs-2": "^6.0.2",
     "react-dom": "^19.0.1",
     "recharts": "^3.11.3",
     "vite": "^8.3.0"

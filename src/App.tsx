@@ -1,330 +1,357 @@
-import { useMemo, useState } from 'react';
-import { Calendar, Plane, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+  Briefcase,
+  Calendar,
+  ChevronDown,
+  IndianRupee,
+  Lightbulb,
+  Menu,
+  Pause,
+  Plane,
+  Play,
+  Star,
+  TrendingUp,
+  User,
+  Users,
+} from 'lucide-react';
 import {
-  ALL_YEARS,
-  buildCabinDistribution,
-  buildMonthlyRevenueSeries,
-  buildPassengerTrafficSeries,
-  computeKpis,
-  createDefaultFilters,
-  filterDatasets,
-  formatInrCrores,
-  generateAirlineDataset,
-} from './data/airlineData';
-import { generateKeyInsights } from './data/insights';
-import { FlyingPlane } from './components/FlyingPlane';
-import { GlassDonutChart } from './components/GlassDonutChart';
+  AVAILABLE_DATES,
+  FlightCategoryKey,
+  Timeframe,
+  applyLiveTick,
+  buildAutoInsights,
+  getDashboardData,
+} from './data/flightDashboardData';
+import { MiniSidebar, SidebarTab } from './components/MiniSidebar';
+import { KpiCard } from './components/KpiCard';
+import { CategoryDonutCard } from './components/CategoryDonutCard';
+import { TravelTrendCard } from './components/TravelTrendCard';
 
-type TrendMetric = 'Revenue' | 'Passengers';
+const SUNRISE_SKY = '/src/assets/images/air_india_sunrise_sky_1798227848820.jpg';
+const AIRPLANE_CUTOUT = '/src/assets/images/air_india_jet_transparent.png';
+
+function formatClock(date: Date): string {
+  return date.toLocaleTimeString('en-IN', {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
 
 export default function App() {
-  const dataset = useMemo(() => generateAirlineDataset(42), []);
-  const [selectedYear, setSelectedYear] = useState<'All' | number>('All');
-  const [trendMetric, setTrendMetric] = useState<TrendMetric>('Revenue');
+  const [activeTab, setActiveTab] = useState<SidebarTab>('Home');
+  const [timeframe, setTimeframe] = useState<Timeframe>('30D');
+  const [selectedDate, setSelectedDate] = useState<string>(AVAILABLE_DATES[0].value);
+  const [selectedCategory, setSelectedCategory] = useState<FlightCategoryKey | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const filters = useMemo(() => {
-    const base = createDefaultFilters();
-    base.years = selectedYear === 'All' ? [...ALL_YEARS] : [selectedYear];
-    return base;
-  }, [selectedYear]);
+  const [isLive, setIsLive] = useState(true);
+  const [liveTick, setLiveTick] = useState(0);
+  const [lastUpdated, setLastUpdated] = useState<string>(() => formatClock(new Date()));
 
-  const { filteredFlights } = useMemo(
-    () => filterDatasets(dataset.flights, dataset.delays, dataset.satisfaction, filters),
-    [dataset, filters]
+  useEffect(() => {
+    if (!isLive) return;
+    const timer = window.setInterval(() => {
+      setLiveTick((prev) => prev + 1);
+      setLastUpdated(formatClock(new Date()));
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [isLive]);
+
+  const baseBundle = useMemo(
+    () => getDashboardData(timeframe, selectedDate),
+    [timeframe, selectedDate]
   );
 
-  const kpis = useMemo(() => computeKpis(filteredFlights), [filteredFlights]);
-  const monthlyRevenue = useMemo(() => buildMonthlyRevenueSeries(filteredFlights), [filteredFlights]);
-  const passengerTraffic = useMemo(() => buildPassengerTrafficSeries(filteredFlights), [filteredFlights]);
-  const cabinDist = useMemo(() => buildCabinDistribution(filteredFlights), [filteredFlights]);
-  const insights = useMemo(() => generateKeyInsights(filteredFlights), [filteredFlights]);
+  const bundle = useMemo(
+    () => applyLiveTick(baseBundle, timeframe, liveTick),
+    [baseBundle, timeframe, liveTick]
+  );
 
-  const combinedTrend = useMemo(() => {
-    return monthlyRevenue.data.map((row, idx) => {
-      const totalRev = monthlyRevenue.years.reduce((sum, yr) => sum + Number(row[String(yr)] ?? 0), 0);
-      const paxRow = passengerTraffic[idx];
-      const totalPaxK = paxRow ? paxRow.Domestic + paxRow.International : 0;
-      return {
-        month: String(row.month),
-        revenueCr: Number(totalRev.toFixed(1)),
-        passengersK: Number(totalPaxK.toFixed(1)),
-      };
-    });
-  }, [monthlyRevenue, passengerTraffic]);
+  const insights = useMemo(
+    () => buildAutoInsights(bundle, timeframe),
+    [bundle, timeframe]
+  );
 
-  const formattedDate = useMemo(() => {
-    return new Intl.DateTimeFormat('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date('2026-12-25T12:00:00'));
-  }, []);
+  const greetingMap: Record<SidebarTab, { title: string; subtitle: string }> = {
+    Home: { title: 'Good Morning!', subtitle: "Here's your live flight dashboard for today" },
+    Flights: { title: 'Flight Operations', subtitle: 'Live airborne count, departures, and category mix' },
+    Bookings: { title: 'Booking Pulse', subtitle: 'Real-time reservation velocity and demand share' },
+    Analytics: { title: 'Flight Analytics', subtitle: 'Interactive category ring, trend curve, and insights' },
+    Customers: { title: 'Guest Experience', subtitle: 'Live passenger volume and satisfaction overview' },
+    Settings: { title: 'Dashboard Preferences', subtitle: 'Toggle live updates, timeframe, or date above' },
+  };
 
-  const kpiCards = [
-    {
-      label: 'Total Revenue',
-      value: formatInrCrores(kpis.totalRevenueCr),
-      note: `Avg ticket ₹${Math.round(kpis.avgTicketPrice).toLocaleString('en-IN')}`,
-    },
-    {
-      label: 'Total Passengers',
-      value: `${(kpis.totalPassengers / 1e6).toFixed(2)}M`,
-      note: `${kpis.totalFlights.toLocaleString('en-IN')} flights operated`,
-    },
-    {
-      label: 'On-Time Performance',
-      value: `${kpis.otpPct.toFixed(1)}%`,
-      note: `Load factor ${kpis.loadFactorPct.toFixed(1)}%`,
-    },
-    {
-      label: 'Customer Satisfaction',
-      value: `${kpis.csatScore.toFixed(2)} / 5`,
-      note: 'Weighted guest rating',
-    },
-  ];
+  const heading = greetingMap[activeTab];
 
   return (
-    <div className="glass-canvas min-h-screen flex flex-col text-[#64152B]">
-      {/* Drifting ambient light orbs refracting softly through glass cards */}
-      <div aria-hidden="true" className="ambient-orb orb-primary" />
-      <div aria-hidden="true" className="ambient-orb orb-secondary" />
-      <div aria-hidden="true" className="ambient-orb orb-center" />
+    <div
+      data-live={isLive ? 'true' : 'false'}
+      className="relative min-h-screen w-full overflow-x-clip bg-[#FBF6F3] text-[#220A10]"
+    >
+      {/* Full-bleed sunrise ivory & blush cloud sky giving depth behind translucent glass */}
+      <img
+        src={SUNRISE_SKY}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center z-0 scale-[1.02]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-br from-white/35 via-[#F9DFDC]/20 to-[#EBA8AE]/35 z-0"
+      />
+      {/* Soft warm radial glow behind the main big circle to highlight glass refraction */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-[22%] top-[34%] w-[520px] h-[520px] rounded-full bg-[#D71920]/10 blur-[90px] z-0"
+      />
 
-      {/* Subtle decorative flying airplane gliding across the upper sky */}
-      <FlyingPlane />
+      {/* Subtle distant horizon mini-plane gliding smoothly across the sky */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none hidden sm:block fixed top-[66px] left-0 z-[2] ai-distant-plane"
+      >
+        <Plane className="w-4 h-4 text-[#B30D24]/60" />
+      </div>
 
-      <div className="relative flex-1 flex flex-col w-full max-w-[1360px] mx-auto px-5 sm:px-8 py-5 md:py-6 gap-5">
-        {/* 1. Top Bar: Title, Date & Profile Icon */}
-        <header className="relative z-40 glass-surface rounded-2xl px-5 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-[#D71920] to-[#A30D2D] text-white shadow-[0_8px_18px_-8px_rgba(163,13,45,0.6)] shrink-0">
-              <Plane className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-[0.12em] text-[#D71920] leading-none truncate">
-                AIR INDIA
-              </h1>
-              <p className="text-[11.5px] font-medium text-[#78716C] mt-0.5 truncate">
-                Executive Aviation Overview
-              </p>
-            </div>
+      {/* Main dashboard shell framed cleanly in one single desktop screen */}
+      <div className="relative z-10 max-w-[1440px] mx-auto px-3.5 py-3.5 sm:px-5 sm:py-4 lg:h-screen lg:min-h-[780px] flex gap-4">
+        {/* Minimal rounded left glass sidebar */}
+        <MiniSidebar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+        />
+
+        {/* Right workspace canvas */}
+        <main className="relative flex-1 min-w-0 flex flex-col justify-between gap-3.5">
+          {/* Realistic widebody Air India-inspired aircraft ascending gracefully across the open upper sky */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:block absolute -top-2 right-[24%] lg:right-[28%] xl:right-[31%] w-[310px] xl:w-[375px] z-[1] select-none ai-hero-jet"
+          >
+            <img
+              src={AIRPLANE_CUTOUT}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="w-full h-auto drop-shadow-[0_22px_28px_rgba(130,32,48,0.20)]"
+            />
           </div>
 
-          <div className="flex items-center gap-4 shrink-0 relative">
-            <div className="hidden sm:flex items-center gap-2 text-[12.5px] font-medium text-[#64152B]">
-              <Calendar className="w-3.5 h-3.5 text-[#A30D2D]" />
-              <span className="font-num">{formattedDate}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setProfileOpen((v) => !v)}
-              aria-label="Open executive profile"
-              aria-expanded={profileOpen}
-              className="w-9 h-9 rounded-full bg-white/80 border border-[#64152B]/15 flex items-center justify-center text-[#64152B] hover:border-[#D71920]/40 hover:bg-white transition-all cursor-pointer shadow-sm"
-            >
-              <User className="w-4 h-4" />
-            </button>
-
-            {profileOpen && (
-              <div
-                role="dialog"
-                aria-label="Executive profile details"
-                className="absolute right-0 top-12 w-56 bg-white/95 backdrop-blur-xl border border-[#64152B]/15 rounded-2xl p-4 z-50 shadow-[0_18px_40px_-14px_rgba(100,21,43,0.28)]"
+          {/* 1. Greeting Header + Live Toggle + Date Selector + Profile Icon */}
+          <header className="relative z-40 flex flex-wrap items-start justify-between gap-3 pt-1 pb-1.5 md:pt-1.5 md:pb-3">
+            <div className="flex items-start gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden mt-1 p-2 rounded-xl ai-glass-card text-[#220A10] cursor-pointer"
               >
-                <p className="text-[13px] font-bold text-[#64152B]">Anshika Trikha</p>
-                <p className="text-[11.5px] text-[#78716C] mt-0.5">Aviation Analytics Lead</p>
-                <div className="mt-3 pt-2.5 border-t border-[#64152B]/10 text-[11px] text-[#78716C]">
-                  Simulated sample dataset · {selectedYear === 'All' ? '2024–2026' : selectedYear}
-                </div>
-              </div>
-            )}
-          </div>
-        </header>
-
-        {/* 2. Four Frosted Glass KPI Cards */}
-        <section
-          aria-label="Key Performance Indicators"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
-        >
-          {kpiCards.map((card) => (
-            <article
-              key={card.label}
-              className="glass-surface glass-hover rounded-[22px] p-5 sm:p-6 flex flex-col justify-between min-h-[128px]"
-            >
-              <p className="text-[12.5px] font-semibold text-[#78716C]">{card.label}</p>
-              <p className="font-num text-[28px] font-semibold text-[#64152B] leading-tight tracking-tight mt-2">
-                {card.value}
-              </p>
-              <div className="mt-3 flex items-center gap-2.5">
-                <span aria-hidden="true" className="accent-line h-[3px] w-7 rounded-full shrink-0" />
-                <p className="text-[11.5px] text-[#78716C] truncate">{card.note}</p>
-              </div>
-            </article>
-          ))}
-        </section>
-
-        {/* 3 & 4. Main Trend Chart + Interactive Circular Donut Chart */}
-        <section className="grid grid-cols-1 lg:grid-cols-[1.58fr_1fr] gap-5 flex-1">
-          {/* Main Trend Chart */}
-          <article className="glass-surface rounded-[26px] p-6 flex flex-col min-h-[340px]">
-            <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+                <Menu className="w-5 h-5" />
+              </button>
               <div>
-                <h2 className="text-[16px] font-bold text-[#64152B]">
-                  {trendMetric === 'Revenue' ? 'Monthly Revenue Trend' : 'Monthly Passenger Trend'}
-                </h2>
-                <p className="text-[12px] text-[#78716C] mt-0.5">
-                  {trendMetric === 'Revenue'
-                    ? 'Gross passenger revenue in ₹ Crores'
-                    : 'Scheduled passenger volume in thousands'}
+                <h1 className="text-[28px] sm:text-[34px] font-bold text-[#220A10] leading-[1.08] tracking-tight">
+                  {heading.title}
+                </h1>
+                <p className="text-[13px] font-medium text-[#4D3239] mt-1 flex flex-wrap items-center gap-x-2">
+                  <span>{heading.subtitle}</span>
+                  <span aria-hidden="true" className="hidden sm:inline text-[#A30D2D]/50">·</span>
+                  <span
+                    data-testid="live-clock"
+                    className="font-num text-[12px] font-semibold text-[#6E3540]"
+                  >
+                    Updated {lastUpdated}
+                  </span>
                 </p>
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div
-                  role="group"
-                  aria-label="Trend metric"
-                  className="inline-flex p-1 rounded-xl bg-white/60 border border-[#64152B]/10"
-                >
-                  {(['Revenue', 'Passengers'] as TrendMetric[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setTrendMetric(m)}
-                      aria-pressed={trendMetric === m}
-                      className={`px-3 py-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                        trendMetric === m
-                          ? 'bg-[#D71920] text-white shadow-sm'
-                          : 'text-[#64152B] hover:bg-white/70'
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+              {/* Interactive Live / Pause feed toggle */}
+              <button
+                type="button"
+                onClick={() => setIsLive((prev) => !prev)}
+                aria-pressed={isLive}
+                aria-label={isLive ? 'Pause live updates' : 'Resume live updates'}
+                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap border backdrop-blur-xl ${
+                  isLive
+                    ? 'bg-[#D71920]/90 text-white border-white/40 shadow-[0_10px_22px_-10px_rgba(179,13,36,0.75)] hover:bg-[#B30D24]'
+                    : 'ai-glass-card text-[#4D3239] border-white/80 hover:bg-white/75'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isLive ? 'bg-white ai-live-dot' : 'bg-[#8A6D73]'
+                  }`}
+                />
+                <span>{isLive ? 'Live' : 'Paused'}</span>
+                {isLive ? (
+                  <Pause className="w-3 h-3 opacity-85" />
+                ) : (
+                  <Play className="w-3 h-3 opacity-85" />
+                )}
+              </button>
 
-                <div
-                  role="group"
-                  aria-label="Filter year"
-                  className="inline-flex p-1 rounded-xl bg-white/60 border border-[#64152B]/10"
+              {/* Functional Date Selector pill */}
+              <div className="relative flex items-center ai-glass-card rounded-full px-3.5 py-2 gap-2">
+                <Calendar className="w-4 h-4 text-[#4D3239] shrink-0" />
+                <select
+                  aria-label="Select dashboard date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    setSelectedDate(e.target.value);
+                    setLiveTick(0);
+                    setLastUpdated(formatClock(new Date()));
+                  }}
+                  className="appearance-none bg-transparent pr-5 text-[12.5px] font-semibold text-[#220A10] cursor-pointer focus:outline-none"
                 >
-                  {(['All', 2025, 2026] as const).map((yr) => (
-                    <button
-                      key={String(yr)}
-                      type="button"
-                      onClick={() => setSelectedYear(yr)}
-                      aria-pressed={selectedYear === yr}
-                      className={`font-num px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                        selectedYear === yr
-                          ? 'bg-[#A30D2D] text-white shadow-sm'
-                          : 'text-[#64152B] hover:bg-white/70'
-                      }`}
-                    >
-                      {yr === 'All' ? 'All' : yr}
-                    </button>
+                  {AVAILABLE_DATES.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
                   ))}
-                </div>
+                </select>
+                <ChevronDown className="pointer-events-none w-3.5 h-3.5 text-[#4D3239] absolute right-3" />
               </div>
-            </div>
 
-            <div className="flex-1 min-h-[250px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={combinedTrend} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="glassRedArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#D71920" stopOpacity={0.26} />
-                      <stop offset="95%" stopColor="#A30D2D" stopOpacity={0.01} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="rgba(100,21,43,0.08)" strokeDasharray="4 4" vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    tick={{ fill: '#78716C', fontSize: 11.5 }}
-                    axisLine={{ stroke: 'rgba(100,21,43,0.10)' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fill: '#78716C', fontSize: 11.5 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v) => (trendMetric === 'Revenue' ? `₹${v}` : `${v}k`)}
-                  />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (!active || !payload?.length) return null;
-                      const val = Number(payload[0].value);
-                      return (
-                        <div className="rounded-xl bg-white/95 backdrop-blur-md border border-[#A30D2D]/20 shadow-lg px-3.5 py-2.5 text-[12px]">
-                          <p className="font-bold text-[#64152B]">{label}</p>
-                          <p className="font-num text-[#D71920] font-semibold mt-0.5">
-                            {trendMetric === 'Revenue'
-                              ? `₹${val.toLocaleString('en-IN')} Cr`
-                              : `${val.toLocaleString('en-IN')}k passengers`}
-                          </p>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey={trendMetric === 'Revenue' ? 'revenueCr' : 'passengersK'}
-                    stroke="#D71920"
-                    strokeWidth={2.8}
-                    fill="url(#glassRedArea)"
-                    activeDot={{ r: 6, fill: '#D71920', stroke: '#FFFFFF', strokeWidth: 2.5 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </article>
+              {/* Profile Icon button */}
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                aria-label="Open profile"
+                aria-expanded={profileOpen}
+                className="w-10 h-10 rounded-full ai-glass-card flex items-center justify-center text-[#220A10] hover:bg-white/80 transition-colors cursor-pointer"
+              >
+                <User className="w-4 h-4" />
+              </button>
 
-          {/* Interactive Circular Donut Chart */}
-          <article className="glass-surface rounded-[26px] p-6 flex flex-col min-h-[340px]">
-            <div className="mb-3">
-              <h2 className="text-[16px] font-bold text-[#64152B]">Cabin Distribution</h2>
-              <p className="text-[12px] text-[#78716C] mt-0.5">
-                Interactive share across passenger classes
-              </p>
+              {profileOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Profile details"
+                  className="absolute right-0 top-12 w-56 rounded-2xl bg-white/92 backdrop-blur-xl border border-[#D71920]/15 shadow-[0_18px_40px_-14px_rgba(100,21,43,0.28)] p-4 z-50"
+                >
+                  <p className="text-[13px] font-bold text-[#220A10]">Anshika Trikha</p>
+                  <p className="text-[11.5px] text-[#5A3F45] mt-0.5">Flight Operations Analyst</p>
+                  <div className="mt-3 pt-2.5 border-t border-[#64152B]/10 text-[11px] text-[#5A3F45]">
+                    Simulated live feed · {timeframe} view
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex-1">
-              <GlassDonutChart data={cabinDist} />
-            </div>
-          </article>
-        </section>
+          </header>
 
-        {/* 6. Compact Automatically Generated Insights Section */}
-        <section
-          aria-label="Key insights"
-          className="glass-surface rounded-[24px] px-6 py-5 grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#64152B]/10"
-        >
-          {insights.map((item) => (
-            <div key={item.index} className="pt-4 first:pt-0 md:pt-0 md:pl-6 md:first:pl-0">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-num text-[11px] font-semibold text-[#D71920]">
-                  {item.index}
+          {/* 2. Top 4 Luminous Frosted Glass KPI Cards */}
+          <section
+            aria-label="Key Flight Metrics"
+            className="relative z-10 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
+          >
+            <KpiCard
+              label="Total Flights"
+              value={bundle.kpis.totalFlights.toLocaleString('en-IN')}
+              delta={bundle.kpis.flightsDelta}
+              icon={Plane}
+              sparkPath="M0 24 Q 40 28, 82 18 T 165 20 T 220 12"
+              tickKey={liveTick}
+            />
+            <KpiCard
+              label="Bookings"
+              value={bundle.kpis.bookings}
+              delta={bundle.kpis.bookingsDelta}
+              icon={Briefcase}
+              sparkPath="M0 25 Q 48 16, 98 22 T 178 14 T 220 18"
+              tickKey={liveTick}
+            />
+            <KpiCard
+              label="Passengers"
+              value={bundle.kpis.passengers}
+              delta={bundle.kpis.passengersDelta}
+              icon={Users}
+              sparkPath="M0 26 Q 55 24, 110 17 T 185 21 T 220 10"
+            />
+            <KpiCard
+              label="Revenue"
+              value={bundle.kpis.revenue}
+              delta={bundle.kpis.revenueDelta}
+              icon={IndianRupee}
+              sparkPath="M0 24 Q 44 26, 92 20 T 170 15 T 220 9"
+              tickKey={liveTick}
+            />
+          </section>
+
+          {/* 3. Main Stage: BIG CIRCLE Glass Centerpiece + Live Travel Trend Chart */}
+          <section className="relative z-10 grid grid-cols-1 lg:grid-cols-[1.22fr_0.96fr] gap-4 flex-1 min-h-0">
+            <CategoryDonutCard
+              categories={bundle.categories}
+              activeInAir={bundle.kpis.activeInAir}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+            />
+            <TravelTrendCard
+              trend={bundle.trend}
+              timeframe={timeframe}
+              peakLabel={bundle.kpis.peakLabel}
+              onChangeTimeframe={(tf) => {
+                setTimeframe(tf);
+                setLiveTick(0);
+                setLastUpdated(formatClock(new Date()));
+              }}
+            />
+          </section>
+
+          {/* 4. Bottom Automatic Insights Bar + subtle Air India script signature */}
+          <section className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="ai-glass-card rounded-[22px] px-5 py-3 flex-1">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="w-5 h-5 rounded-full bg-[#D71920]/16 flex items-center justify-center">
+                  <Lightbulb className="w-3.5 h-3.5 text-[#D71920]" />
                 </span>
-                <h3 className="text-[13.5px] font-bold text-[#64152B]">{item.title}</h3>
+                <h2 className="text-[13.5px] font-bold text-[#220A10]">Live Insights</h2>
               </div>
-              <p className="text-[12px] text-[#78716C] leading-relaxed mt-1.5">
-                {item.detail}
-              </p>
-            </div>
-          ))}
-        </section>
 
-        <footer className="text-center text-[11px] text-[#78716C] pb-1">
-          Simulated sample aviation data · Air India executive glassmorphism view
-        </footer>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-5 md:divide-x divide-[#822030]/14">
+                {insights.map((ins) => {
+                  const Icon =
+                    ins.kind === 'trend'
+                      ? TrendingUp
+                      : ins.kind === 'rating'
+                      ? Star
+                      : Plane;
+                  return (
+                    <div
+                      key={ins.kind}
+                      className="flex items-center gap-2.5 md:pl-5 md:first:pl-0"
+                    >
+                      <Icon className="w-4 h-4 text-[#D71920] shrink-0 fill-[#D71920]/15" />
+                      <p className="text-[12.5px] leading-snug text-[#42282F]">
+                        {ins.text}
+                        <strong className="font-bold text-[#220A10]">{ins.highlight}</strong>
+                        {ins.after}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="hidden xl:flex flex-col items-end justify-end pr-2 select-none shrink-0"
+            >
+              <span className="font-script italic text-[36px] font-bold text-[#A30D2D]/82 leading-none tracking-tight">
+                Air India
+              </span>
+              <span className="text-[10px] font-semibold text-[#5A3F45]/90 mt-0.5">
+                Simulated live data
+              </span>
+            </div>
+          </section>
+        </main>
       </div>
     </div>
   );

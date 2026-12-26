@@ -2,20 +2,19 @@
 
 :root {
   --ai-red: #D71920;
+  --ai-red-bright: #E31E24;
   --ai-burgundy: #A30D2D;
-  --ai-white: #FFFFFF;
-  --ai-offwhite: #F7F3F2;
-  --ai-ink: #64152B;
-  --ai-muted: #78716C;
-  --ai-rose: #C44D56;
-  --ai-crimson-soft: #E47A7E;
-  --ai-grey-light: #E7E2E0;
+  --ai-ink: #3B121C;
+  --ai-muted: #6E585D;
+  --ai-pink: #F2B8BE;
+  --ai-ivory: #FBF6F3;
+  --ai-cream: #F7ECE9;
 }
 
 @layer base {
   html,
   body {
-    background-color: #F7F3F2;
+    background-color: #FBF6F3;
     color: var(--ai-ink);
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -37,181 +36,200 @@
 }
 
 .font-display {
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.font-script {
   font-family: "Cormorant Garamond", Georgia, serif;
 }
 
 .font-num {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Plus Jakarta Sans", sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft luminous glassmorphism canvas with subtle crimson & burgundy depth orbs */
-.glass-canvas {
-  position: relative;
-  background: linear-gradient(145deg, #FFFFFF 0%, #F7F3F2 48%, #FFFFFF 100%);
-  overflow-x: clip;
+/* Luminous translucent frosted glassmorphism letting the warm sunrise sky shine through */
+.ai-glass-card {
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 246, 243, 0.36) 55%,
+    rgba(248, 224, 224, 0.32) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 22px 46px -22px rgba(130, 32, 48, 0.24),
+    0 4px 12px rgba(130, 32, 48, 0.06),
+    inset 0 1px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -1px 1px rgba(215, 25, 32, 0.06);
 }
 
-.ambient-orb {
-  position: fixed;
-  border-radius: 9999px;
-  pointer-events: none;
-  filter: blur(88px);
-  z-index: 0;
+.ai-glass-card-hover {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 200ms ease;
+}
+
+.ai-glass-card-hover:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 248, 245, 0.52) 100%
+  );
+  box-shadow:
+    0 26px 52px -22px rgba(163, 13, 45, 0.30),
+    0 6px 14px rgba(130, 32, 48, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+
+.ai-glass-orb {
+  background: radial-gradient(
+    circle at 30% 25%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 245, 243, 0.68) 60%,
+    rgba(245, 218, 220, 0.42) 100%
+  );
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 2px 10px rgba(255, 255, 255, 0.9),
+    inset 0 -8px 18px rgba(179, 13, 36, 0.07),
+    0 12px 26px -14px rgba(130, 32, 48, 0.25);
+}
+
+.ai-glass-ring-shell {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.46) 58%,
+    rgba(242, 184, 190, 0.22) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 24px 54px -26px rgba(163, 13, 45, 0.34),
+    inset 0 1px 2px rgba(255, 255, 255, 0.95);
+}
+
+.ai-sidebar-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(251, 242, 240, 0.50) 58%,
+    rgba(245, 218, 220, 0.46) 100%
+  );
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 22px 46px -20px rgba(130, 32, 48, 0.26),
+    inset 0 1px 1px rgba(255, 255, 255, 0.96);
+}
+
+.ai-red-pill {
+  background: linear-gradient(135deg, #E31E24 0%, #A30D2D 100%);
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px -10px rgba(179, 13, 36, 0.68);
+}
+
+/* Gentle rotating hairline orbit ring around the big circle centerpiece */
+.ai-orbit-ring {
+  animation: orbitSpin 36s linear infinite;
   will-change: transform;
 }
 
-.orb-primary {
-  width: 440px;
-  height: 440px;
-  top: -120px;
-  right: -80px;
-  background: radial-gradient(circle, rgba(215, 25, 32, 0.20) 0%, rgba(215, 25, 32, 0) 70%);
-  animation: orbFloatA 18s ease-in-out infinite alternate;
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.orb-secondary {
-  width: 480px;
-  height: 480px;
-  bottom: -140px;
-  left: -100px;
-  background: radial-gradient(circle, rgba(163, 13, 45, 0.16) 0%, rgba(163, 13, 45, 0) 70%);
-  animation: orbFloatB 22s ease-in-out infinite alternate;
+/* Smooth subtle climbing glide for the realistic widebody aircraft in the sky */
+.ai-hero-jet {
+  animation: jetCruise 14s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
-.orb-center {
-  width: 340px;
-  height: 340px;
-  top: 34%;
-  left: 46%;
-  background: radial-gradient(circle, rgba(228, 122, 126, 0.18) 0%, rgba(255, 255, 255, 0) 72%);
-  animation: orbFloatA 26s ease-in-out infinite alternate-reverse;
+@keyframes jetCruise {
+  0% {
+    transform: translate3d(-16px, 8px, 0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate3d(14px, -10px, 0) rotate(0.8deg);
+  }
+  100% {
+    transform: translate3d(34px, -4px, 0) rotate(-0.5deg);
+  }
 }
 
-@keyframes orbFloatA {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-28px, 22px, 0) scale(1.06); }
-}
-
-@keyframes orbFloatB {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(32px, -24px, 0) scale(1.05); }
-}
-
-/* Signature frosted glass card surface */
-.glass-surface {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.46) 100%
-  );
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    0 18px 42px -22px rgba(100, 21, 43, 0.20),
-    0 2px 6px rgba(100, 21, 43, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.glass-hover {
-  transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    background 220ms ease;
-}
-
-.glass-hover:hover {
-  transform: translateY(-3px);
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(255, 255, 255, 0.58) 100%
-  );
-  box-shadow:
-    0 24px 48px -22px rgba(163, 13, 45, 0.26),
-    0 4px 10px rgba(100, 21, 43, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
-}
-
-/* Smooth decorative airplane flight across the upper sky */
-.ai-plane-flight {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  opacity: 0;
-  animation: planeGlide 22s linear infinite;
+/* Subtle secondary mini airplane gliding softly far along the horizon */
+.ai-distant-plane {
+  animation: distantCruise 28s linear infinite;
   will-change: transform, opacity;
 }
 
-.ai-plane-contrail {
-  position: absolute;
-  right: 26px;
-  top: 50%;
-  width: 96px;
-  height: 2px;
-  transform: translateY(-50%);
-  border-radius: 9999px;
-  background: linear-gradient(90deg, rgba(215, 25, 32, 0) 0%, rgba(163, 13, 45, 0.35) 100%);
-}
-
-@keyframes planeGlide {
+@keyframes distantCruise {
   0% {
-    transform: translate3d(-110px, 78px, 0) rotate(-12deg) scale(0.88);
+    transform: translate3d(-100px, 34px, 0) rotate(-8deg);
     opacity: 0;
   }
-  8% {
-    opacity: 0.7;
+  10% {
+    opacity: 0.45;
   }
-  32% {
-    transform: translate3d(34vw, 30px, 0) rotate(-3deg) scale(0.95);
-    opacity: 0.75;
-  }
-  62% {
-    transform: translate3d(66vw, 52px, 0) rotate(4deg) scale(0.94);
-    opacity: 0.7;
-  }
-  88% {
-    transform: translate3d(96vw, 24px, 0) rotate(-6deg) scale(0.9);
-    opacity: 0.55;
+  85% {
+    opacity: 0.42;
   }
   100% {
-    transform: translate3d(calc(100vw + 80px), 16px, 0) rotate(-6deg) scale(0.88);
+    transform: translate3d(calc(100vw + 80px), -14px, 0) rotate(-8deg);
     opacity: 0;
   }
 }
 
-.accent-line {
-  background: linear-gradient(90deg, #D71920 0%, #A30D2D 100%);
+/* Live stream pulse used exclusively on the interactive Live toggle button */
+.ai-live-dot {
+  animation: livePulse 1.8s ease-in-out infinite;
 }
 
-/* Warm neutral scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
 }
-::-webkit-scrollbar-track {
-  background: #F7F3F2;
+
+/* Crisp subtle highlight flash on live KPI value refresh */
+.ai-tick-flash {
+  animation: tickFlash 650ms ease-out;
 }
-::-webkit-scrollbar-thumb {
-  background: #D6CECC;
-  border-radius: 999px;
+
+@keyframes tickFlash {
+  0% {
+    color: #D71920;
+  }
+  100% {
+    color: #2D1017;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb-primary,
-  .orb-secondary,
-  .orb-center,
-  .ai-plane-flight {
+  .ai-hero-jet,
+  .ai-distant-plane,
+  .ai-orbit-ring,
+  .ai-live-dot,
+  .ai-tick-flash,
+  .ai-glass-card-hover {
     animation: none;
-  }
-  .ai-plane-flight {
-    opacity: 0.45;
-    transform: translate3d(62vw, 72px, 0) rotate(-6deg);
-  }
-  .glass-hover {
     transition: none;
   }
 }
